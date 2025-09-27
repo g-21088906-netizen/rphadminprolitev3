@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPH — Admin Pro v1.1</title>
+<style>
+:root{--bg:#f6f9ff;--ink:#0b1b2b;--muted:#667085;--card:#fff;--border:#e6eef8;--accent:#2563eb;--good:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:ui-sans-serif,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--ink)}
+.container{max-width:1200px;margin:auto;padding:1rem}
+h1{margin:.2rem 0 1rem 0;font-size:1.5rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem;box-shadow:0 8px 22px rgba(10,45,90,.06);margin-bottom:1rem}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+label{display:flex;flex-direction:column;gap:.35rem;font-size:.95rem}
+input,select,button,textarea{font:inherit;padding:.6rem .8rem;border-radius:.6rem;border:1px solid var(--border)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}button.ghost{background:transparent}
+.hint{color:var(--muted);font-size:.9rem}
+.tbl-wrap{max-height:56vh;overflow:auto;border:1px solid var(--border);border-radius:.6rem;background:#fff}
+table{border-collapse:collapse;width:100%}th,td{padding:.55rem .6rem;border-bottom:1px solid var(--border);text-align:left}
+th{background:#f1f5ff;position:sticky;top:0;z-index:1}
+.status{font-weight:700}.reviewed{color:var(--good)}.revise{color:var(--bad)}.sent{color:var(--accent)}
+@media print{ .no-print{display:none!important} .print-sheet{display:block}
+.print-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem}.print-block{border:1px solid #ddd;border-radius:8px;padding:.8rem;margin:.6rem 0} }
+.print-sheet{display:none}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>RPH — <span class="hint">Admin Pro v1.1</span></h1>
+
+<section class="card">
+<div class="row">
+<label>Import CSV (multi) <input id="files" type="file" accept=".csv" multiple></label>
+<button id="clear" class="ghost">Kosongkan Data</button>
+<button id="exportAll" class="primary">Eksport Semua (CSV)</button>
+<span class="hint">Rekod: <span id="count">0</span></span>
+</div>
+<div class="hint">Sokong CSV dari Guru Lite v1.1 (auto delimiter, baiki literal \r\n).</div>
+</section>
+
+<section class="card">
+<div class="row">
+<label>Tarikh <input id="f_date" type="date"></label>
+<label>Kelas <input id="f_class" placeholder="cth: 1 Marwah"></label>
+<label>Subjek <input id="f_subj" placeholder="cth: BM"></label>
+<label>Guru <input id="f_teacher" placeholder="nama guru"></label>
+<label>Status
+<select id="f_status">
+<option value="">Semua</option><option>Draft</option><option>Telah Hantar</option><option>Telah Semak</option><option>Perlu Semak Semula</option>
+</select>
+</label>
+<label>Cari <input id="f_q" placeholder="SK/SP/objektif…"></label>
+</div>
+</section>
+
+<section class="card">
+<div class="tbl-wrap">
+<table id="tbl">
+<thead><tr><th>Tarikh</th><th>Kelas</th><th>Subjek</th><th>Masa</th><th>SK</th><th>SP</th><th>Status</th><th>Guru</th><th>Sekolah</th><th>Aksi</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</section>
+
+<section class="card">
+<div class="row" style="justify-content:space-between">
+<strong>Panel Semakan</strong>
+<div class="row">
+<button id="btnApprove" class="primary">Tanda Telah Semak</button>
+<button id="btnRevise" class="ghost">Perlu Semak Semula</button>
+<button id="btnPrint" class="ghost">Cetak</button>
+<button id="btnNotify" class="ghost">Notifikasi e-mel</button>
+</div>
+</div>
+<div class="row" style="margin-top:.6rem">
+<label>Catatan Semakan
+<textarea id="reviewNote" rows="3" placeholder="Catatan ringkas untuk guru…"></textarea>
+</label>
+</div>
+</section>
+
+<!-- Laporan Mingguan/Bulanan -->
+<section class="card">
+<div class="row" style="justify-content:space-between">
+<strong>Laporan Ringkas</strong>
+<div class="row">
+<label>Mod
+<select id="repMode"><option value="week">Mingguan</option><option value="month">Bulanan</option></select>
+</label>
+<button id="genReport" class="primary">Jana Laporan</button>
+<button id="expReport" class="ghost">Eksport CSV</button>
+</div>
+</div>
+<div class="tbl-wrap" style="margin-top:.6rem">
+<table id="tblReport">
+<thead><tr><th>Tempoh</th><th>Kelas</th><th>Subjek</th><th>Jumlah Rekod</th><th>Telah Hantar</th><th>Telah Semak</th><th>% Disemak</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<div class="hint">Laporan kira berdasarkan tarikh RPH. “% Disemak” = Telah Semak / Telah Hantar.</div>
+</section>
+</div>
+
+<!-- Cetak -->
+<section class="print-sheet" id="printSheet">
+<div class="print-header">
+<h2>RPH — Semakan</h2>
+<div>Guru: <span id="p-teacher"></span> • Sekolah: <span id="p-school"></span></div>
+</div>
+<div class="print-block"><strong>Tarikh & Masa</strong><div id="p-date"></div><div id="p-time"></div></div>
+<div class="print-block"><strong>Kelas & Subjek</strong><div id="p-class"></div><div id="p-subject"></div></div>
+<div class="print-block"><strong>SK</strong><div id="p-sk"></div></div>
+<div class="print-block"><strong>SP</strong><div id="p-sp"></div></div>
+<div class="print-block"><strong>Objektif</strong><div id="p-obj"></div></div>
+<div class="print-block"><strong>Pentaksiran</strong><div id="p-assess"></div></div>
+<div class="print-block"><strong>Refleksi</strong><div id="p-ref"></div></div>
+<div class="print-block"><em>Status</em>: <span id="p-status"></span></div>
+<div class="print-block"><strong>Catatan Semakan</strong><div id="p-note"></div></div>
+</section>
+
+<script>
+(function(){
+const KEY="rph_admin_pro_v11";
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+let store=load()||{records:[]}, selectedId=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||"")}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(store))}
+
+// Import
+$('#files').addEventListener('change',e=>{
+const files=[...e.target.files]; if(!files.length) return;
+let add=0, upd=0, remain=files.length;
+files.forEach(f=>{
+const r=new FileReader();
+r.onload=()=>{
+const text=String(r.result||'').replace(/\\r\\n/g,'\r\n');
+const {records}=parseCSVFlexible(text);
+records.forEach(rec=>{
+const key=rec.id||[rec.tarikh,rec.kelas,rec.subjek,rec.masa_mula,rec.masa_tamat].join('|');
+const i=store.records.findIndex(x=> (x.id&&rec.id)?x.id===rec.id:([x.tarikh,x.kelas,x.subjek,x.masa_mula,x.masa_tamat].join('|')===key));
+if(i>=0){ store.records[i]=preferLatest(store.records[i],rec); upd++; } else { store.records.push(rec); add++; }
+});
+remain--; if(remain===0){ save(); renderTable(); alert(`Import siap: +${add} baharu, ${upd} dikemas kini.`); }
+};
+r.readAsText(f);
+});
+});
+$('#clear').onclick=()=>{ if(confirm('Padam semua data?')){ store={records:[]}; selectedId=null; save(); renderTable(); } };
+$('#exportAll').onclick=()=>{ if(!store.records.length) return alert('Tiada data.'); const csv=toCSV(store.records); download(csv,'rph_admin_semua.csv','text/csv;charset=utf-8'); };
+
+function preferLatest(a,b){ const ta=Date.parse(a.saved_at||'')||0, tb=Date.parse(b.saved_at||'')||0; return (tb>=ta)?{...a,...b}:a; }
+
+// Tapis
+['f_date','f_class','f_subj','f_teacher','f_status','f_q'].forEach(id=>$(id).addEventListener('input',renderTable));
+
+function renderTable(){
+$('#count').textContent=store.records.length;
+const tb=$('#tbl').querySelector('tbody'); tb.innerHTML='';
+const fd=$('#f_date').value||'', fc=($('#f_class').value||'').toLowerCase(), fs=($('#f_subj').value||'').toLowerCase();
+const ft=($('#f_teacher').value||'').toLowerCase(), fstat=$('#f_status').value||'', q=($('#f_q').value||'').toLowerCase();
+store.records.slice().sort((a,b)=>(a.tarikh+b.kelas+b.subjek).localeCompare(b.tarikh+a.kelas+a.subjek)).forEach(r=>{
+const hay=[r.tarikh,r.kelas,r.subjek,r.sk,r.sp,r.objektif,r.guru||'',r.school||''].join(' ').toLowerCase();
+if(fd && r.tarikh!==fd) return;
+if(fc && !(r.kelas||'').toLowerCase().includes(fc)) return;
+if(fs && !(r.subjek||'').toLowerCase().includes(fs)) return;
+if(ft && !(r.guru||'').toLowerCase().includes(ft)) return;
+if(fstat && r.status!==fstat) return;
+if(q && !hay.includes(q)) return;
+const cls = r.status==='Telah Semak'?'reviewed':(r.status==='Perlu Semak Semula'?'revise':(r.status==='Telah Hantar'?'sent':'' ));
+const tr=document.createElement('tr');
+tr.innerHTML=`<td>${esc(r.tarikh)}</td><td>${esc(r.kelas)}</td><td>${esc(r.subjek)}</td>
+<td>${esc(r.masa_mula||'')}–${esc(r.masa_tamat||'')}</td><td>${esc(r.sk||'')}</td><td>${esc(r.sp||'')}</td>
+<td><span class="status ${cls}">${esc(r.status||'Draft')}</span></td><td>${esc(r.guru||'')}</td><td>${esc(r.school||'')}</td>
+<td><button class="open">Buka</button> <button class="del ghost">Padam</button></td>`;
+tr.querySelector('.open').onclick=()=>openRecord(r.id);
+tr.querySelector('.del').onclick=()=>{ if(confirm('Padam rekod ini?')){ store.records=store.records.filter(x=>x.id!==r.id); if(selectedId===r.id) selectedId=null; save(); renderTable(); } };
+tb.appendChild(tr);
+});
+}
+
+function openRecord(id){ selectedId=id; const r=cur(); if(!r) return; fillPrint(r,$('#reviewNote').value||''); window.scrollTo({top:0,behavior:'smooth'}); }
+function cur(){ if(!selectedId){ alert('Sila buka satu rekod dahulu.'); return null; } return store.records.find(x=>x.id===selectedId); }
+
+// Semakan
+$('#btnApprove').onclick=()=>updateStatus('Telah Semak');
+$('#btnRevise').onclick=()=>updateStatus('Perlu Semak Semula');
+$('#btnPrint').onclick=()=>{ const r=cur(); if(!r) return; fillPrint(r,$('#reviewNote').value||''); window.print(); };
+$('#btnNotify').onclick=()=>{ const r=cur(); if(!r) return; notifyMail(r,$('#reviewNote').value||''); };
+
+function updateStatus(status){ const r=cur(); if(!r) return; r.status=status; r.review_note=$('#reviewNote').value||''; r.reviewed_at=new Date().toISOString(); save(); renderTable(); alert(`Status dikemas kini: ${status}`); }
+function notifyMail(r,note){
+const subject = encodeURIComponent(`Semakan RPH — ${r.tarikh} (${r.kelas} • ${r.subjek})`);
+const body = encodeURIComponent(`Status: ${r.status}\nCatatan: ${note||'-'}\n\n— RPH Admin Pro v1.1`);
+const to = encodeURIComponent(r.guru_email||''); window.location.href=`mailto:${to}?subject=${subject}&body=${body}`;
+}
+
+// Laporan (minggu/bulan)
+$('#genReport').onclick=()=>makeReport();
+$('#expReport').onclick=()=>exportReportCSV();
+
+let lastReport=[]; // simpan hasil terkini untuk eksport
+function makeReport(){
+const mode=$('#repMode').value; // week | month
+const groups=groupByPeriod(store.records, mode);
+const rows=[];
+Object.keys(groups).sort().forEach(period=>{
+const arr=groups[period];
+// sub-group kelas+subjek
+const byKS={};
+arr.forEach(r=>{
+const key=(r.kelas||'')+'|'+(r.subjek||'');
+byKS[key]=byKS[key]||{cnt:0,hantar:0,semak:0,kelas:r.kelas||'',subjek:r.subjek||''};
+byKS[key].cnt++;
+if(r.status==='Telah Hantar'||r.status==='Telah Semak'||r.status==='Perlu Semak Semula') byKS[key].hantar++;
+if(r.status==='Telah Semak') byKS[key].semak++;
+});
+Object.values(byKS).forEach(v=>{
+const pct = v.hantar? Math.round((v.semak/v.hantar)*100):0;
+rows.push({period,kelas:v.kelas,subjek:v.subjek,total:v.cnt,hantar:v.hantar,semak:v.semak,pct});
+});
+});
+lastReport=rows;
+const tb=$('#tblReport').querySelector('tbody'); tb.innerHTML='';
+rows.forEach(r=>{
+const tr=document.createElement('tr');
+tr.innerHTML=`<td>${esc(r.period)}</td><td>${esc(r.kelas)}</td><td>${esc(r.subjek)}</td>
+<td>${r.total}</td><td>${r.hantar}</td><td>${r.semak}</td><td>${r.pct}%</td>`;
+tb.appendChild(tr);
+});
+if(!rows.length){ const tr=document.createElement('tr'); tr.innerHTML=`<td colspan="7" style="opacity:.7">Tiada data untuk dijana.</td>`; tb.appendChild(tr); }
+}
+function groupByPeriod(arr,mode){
+const map={};
+arr.forEach(r=>{
+if(!r.tarikh) return;
+const d=new Date(r.tarikh+'T00:00:00');
+let label='';
+if(mode==='week'){
+const wk=isoWeek(d); label=`${d.getFullYear()}-W${String(wk).padStart(2,'0')}`;
+}else{
+label=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+map[label]=map[label]||[]; map[label].push(r);
+});
+return map;
+}
+function isoWeek(d){
+const date=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+const day=date.getUTCDay()||7; date.setUTCDate(date.getUTCDate()+4-day);
+const yearStart=new Date(Date.UTC(date.getUTCFullYear(),0,1));
+return Math.ceil((((date-yearStart)/86400000)+1)/7);
+}
+function exportReportCSV(){
+if(!lastReport.length) return alert('Jana laporan dahulu.');
+const head='period,kelas,subjek,jumlah,hantar,semak,pct_disemak';
+const lines=lastReport.map(r=>[r.period,r.kelas,r.subjek,r.total,r.hantar,r.semak,`${r.pct}`].map(csvEsc).join(','));
+download([head].concat(lines).join('\n'),'laporan_rph.csv','text/csv;charset=utf-8');
+}
+
+// CSV helpers
+function parseCSVFlexible(text){
+const first=text.split(/\r?\n/)[0]||''; const delim=((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)?';':',';
+const lines=text.split(/\r?\n/).filter(l=>l.trim()); if(!lines.length) return {records:[]};
+const headers=splitRow(lines[0],delim).map(h=>h.trim().toLowerCase()); const out=[];
+for(let i=1;i<lines.length;i++){
+const cells=splitRow(lines[i],delim); if(cells.length===1) continue;
+const o={}; headers.forEach((h,j)=>o[h]=(cells[j]??'').trim());
+out.push({
+id:o['id']||uid(), tarikh:o['tarikh']||'', kelas:o['kelas']||'', subjek:o['subjek']||'',
+masa_mula:o['masa_mula']||'', masa_tamat:o['masa_tamat']||'',
+sk:o['standard_kandungan']||o['sk']||'', sp:o['standard_pembelajaran']||o['sp']||'',
+objektif:o['objektif']||'', pentaksiran:o['pentaksiran']||'', refleksi:o['refleksi']||'',
+status:o['status']||'Draft', guru:o['guru']||'', guru_email:o['guru_email']||'', school:o['school']||'',
+saved_at:o['saved_at']||new Date().toISOString(), review_note:o['review_note']||'', reviewed_at:o['reviewed_at']||''
+});
+}
+return {records:out};
+}
+function splitRow(line,delim){ const out=[]; let cur='',q=false; for(let i=0;i<line.length;i++){ const ch=line[i];
+if(ch=='"'){ if(q && line[i+1]=='"'){cur+='"'; i++;} else q=!q; }
+else if(ch==delim && !q){ out.push(cur); cur=''; } else cur+=ch; } out.push(cur); return out; }
+function toCSV(arr){
+const head='id,tarikh,kelas,subjek,masa_mula,masa_tamat,standard_kandungan,standard_pembelajaran,objektif,pentaksiran,refleksi,status,guru,guru_email,school,saved_at,review_note,reviewed_at';
+const lines=arr.map(r=>[r.id,r.tarikh,r.kelas,r.subjek,r.masa_mula,r.masa_tamat,r.sk,r.sp,r.objektif,r.pentaksiran,r.refleksi,r.status,r.guru||'',r.guru_email||'',r.school||'',r.saved_at||'',r.review_note||'',r.reviewed_at||''].map(csvEsc).join(','));
+return head+'\n'+lines.join('\n');
+}
+function csvEsc(s){ s=(s==null?'':String(s)); return /[",\n]/.test(s)?('"'+s.replace(/"/g,'""')+'"'):s; }
+function download(content,filename,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([content],{type:type||'text/csv'})); a.download=filename; a.click(); }
+function fillPrint(r,note){
+$('#p-teacher').textContent=r.guru||'—'; $('#p-school').textContent=r.school||'—';
+$('#p-date').textContent=r.tarikh||''; $('#p-time').textContent=((r.masa_mula||'')+'–'+(r.masa_tamat||'')); $('#p-class').textContent=r.kelas||''; $('#p-subject').textContent=r.subjek||'';
+$('#p-sk').textContent=r.sk||''; $('#p-sp').textContent=r.sp||''; $('#p-obj').textContent=r.objektif||''; $('#p-assess').textContent=r.pentaksiran||''; $('#p-ref').textContent=r.refleksi||'';
+$('#p-status').textContent=r.status||''; $('#p-note').textContent=note||r.review_note||'';
+}
+function esc(s){return (s||'').replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&quot;'}[m]))}
+
+// Init
+renderTable();
+})();
+</script>
+</body>
+</html>
